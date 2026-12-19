@@ -1,6 +1,5 @@
 import glob
 import os
-import re
 import time
 from datetime import date, datetime
 import pandas as pd
@@ -10,7 +9,57 @@ from google.genai import types
 
 st.set_page_config(
     page_title="Sultan-ul-Uloom Admission AI Agent (2026–27)",
+    page_icon="🎓",
     layout="wide",
+)
+
+st.markdown(
+    """
+    <style>
+        .stApp {
+            background-color: #FAF7F2;
+            color: #16221D;
+        }
+        .su-hero {
+            background: linear-gradient(135deg, #0F3D2E 0%, #1B5E46 100%);
+            color: #FAF7F2;
+            padding: 20px 24px;
+            border-radius: 16px;
+            border: 1px solid #C8A96A;
+            margin-bottom: 16px;
+        }
+        .su-hero h1 {
+            margin: 0 0 6px 0;
+            font-size: 1.75rem;
+            color: #FAF7F2;
+        }
+        .su-hero p {
+            margin: 0;
+            color: #F2E4C4;
+            font-size: 0.95rem;
+        }
+        .su-card {
+            background: #FFFFFF;
+            border: 1px solid #E5D9C3;
+            border-radius: 14px;
+            padding: 14px 16px;
+            margin-bottom: 12px;
+        }
+        .su-pill {
+            display: inline-block;
+            background: #F4ECE0;
+            color: #0F3D2E;
+            border: 1px solid #C8A96A;
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            margin-right: 6px;
+            margin-bottom: 6px;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 API_KEY = st.secrets.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY", ""))
@@ -26,6 +75,7 @@ MODEL_CANDIDATES = [
     "gemini-3-pro",
 ]
 
+
 def generate_with_fallback(contents, config):
     last_err = None
     for model_name in MODEL_CANDIDATES:
@@ -40,14 +90,11 @@ def generate_with_fallback(contents, config):
             continue
     raise last_err
 
+
 KB_DIR = "knowledge_base" if os.path.isdir("knowledge_base") else "."
 ASSETS_DIR = "assets" if os.path.isdir("assets") else "."
 
-raw_pdfs = sorted(glob.glob(os.path.join(KB_DIR, "*.pdf")))
-pdf_paths = [
-    p for p in raw_pdfs
-    if not re.search(r"\(\d+\)\.pdf$", os.path.basename(p))
-] or raw_pdfs
+pdf_paths = sorted(glob.glob(os.path.join(KB_DIR, "*.pdf")))
 
 img_paths = sorted(
     glob.glob(os.path.join(ASSETS_DIR, "*.png"))
@@ -60,14 +107,22 @@ avatar_path = img_paths[0] if img_paths else None
 INQUIRIES_CSV = "sultan_ul_uloom_inquiries_2026_27.csv"
 BOOKINGS_CSV = "sultan_ul_uloom_bookings_2026_27.csv"
 
+
 def check_age_eligibility(dob_yyyy_mm_dd: str) -> dict:
     cutoff = date(2026, 10, 15)
     dob = datetime.strptime(dob_yyyy_mm_dd, "%Y-%m-%d").date()
     age = cutoff.year - dob.year - ((cutoff.month, cutoff.day) < (dob.month, dob.day))
     mapping = {
-        3: "Nursery", 4: "L.K.G", 5: "U.K.G",
-        6: "Class I", 7: "Class II", 8: "Class III",
-        9: "Class IV", 10: "Class V", 11: "Class VI", 12: "Class VII",
+        3: "Nursery",
+        4: "L.K.G",
+        5: "U.K.G",
+        6: "Class I",
+        7: "Class II",
+        8: "Class III",
+        9: "Class IV",
+        10: "Class V",
+        11: "Class VI",
+        12: "Class VII",
     }
     return {
         "cutoff_date": "2026-10-15",
@@ -75,7 +130,14 @@ def check_age_eligibility(dob_yyyy_mm_dd: str) -> dict:
         "eligible_class": mapping.get(age, "Check with Front Office"),
     }
 
-def save_parent_inquiry(parent_name: str, phone: str, branch: str, target_class: str, notes: str = "") -> dict:
+
+def save_parent_inquiry(
+    parent_name: str,
+    phone: str,
+    branch: str,
+    target_class: str,
+    notes: str = "",
+) -> dict:
     row = {
         "timestamp": datetime.now().isoformat(timespec="seconds"),
         "parent_name": parent_name,
@@ -85,10 +147,22 @@ def save_parent_inquiry(parent_name: str, phone: str, branch: str, target_class:
         "notes": notes,
     }
     df = pd.DataFrame([row])
-    df.to_csv(INQUIRIES_CSV, mode="a", header=not os.path.exists(INQUIRIES_CSV), index=False)
+    df.to_csv(
+        INQUIRIES_CSV,
+        mode="a",
+        header=not os.path.exists(INQUIRIES_CSV),
+        index=False,
+    )
     return {"status": "saved", "record": row}
 
-def book_campus_visit(parent_name: str, phone: str, branch: str, preferred_date: str, preferred_slot: str) -> dict:
+
+def book_campus_visit(
+    parent_name: str,
+    phone: str,
+    branch: str,
+    preferred_date: str,
+    preferred_slot: str,
+) -> dict:
     row = {
         "booking_id": f"SU-{datetime.now().strftime('%H%M%S')}",
         "timestamp": datetime.now().isoformat(timespec="seconds"),
@@ -99,8 +173,14 @@ def book_campus_visit(parent_name: str, phone: str, branch: str, preferred_date:
         "preferred_slot": preferred_slot,
     }
     df = pd.DataFrame([row])
-    df.to_csv(BOOKINGS_CSV, mode="a", header=not os.path.exists(BOOKINGS_CSV), index=False)
+    df.to_csv(
+        BOOKINGS_CSV,
+        mode="a",
+        header=not os.path.exists(BOOKINGS_CSV),
+        index=False,
+    )
     return {"status": "booked", "booking": row}
+
 
 TOOLS_MAP = {
     "check_age_eligibility": check_age_eligibility,
@@ -110,10 +190,12 @@ TOOLS_MAP = {
 
 SYSTEM_INSTRUCTION = """
 You are the Admission AI Agent for Sultan-ul-Uloom Public / High School (2026-27).
-Answer strictly using the uploaded PDFs for fees, rules, dates, transport, and documents.
+Answer strictly using the uploaded PDFs for fees, rules, dates, transport, uniform, books, and documents.
 Use tools for age eligibility (DOB), saving inquiries, or booking campus visits.
-If something is not in the documents, direct parents to the school office.
+Mention which PDF document(s) support your answer whenever possible.
+If something is not in the documents, politely direct parents to the school office.
 """
+
 
 @st.cache_resource(show_spinner="Uploading admission PDFs...")
 def load_gemini_pdfs(paths: tuple[str, ...]):
@@ -126,27 +208,63 @@ def load_gemini_pdfs(paths: tuple[str, ...]):
         uploaded.append(f)
     return uploaded
 
+
 uploaded_files = load_gemini_pdfs(tuple(pdf_paths))
 
-col_left, col_right = st.columns([1, 3])
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+col_left, col_right = st.columns([1, 3], gap="large")
 
 with col_left:
+    st.markdown('<div class="su-card">', unsafe_allow_html=True)
     if avatar_path:
-        st.image(avatar_path, caption="Admission Assistant", use_container_width=True)
+        st.image(avatar_path, caption="Admission Assistant", width="stretch")
     st.markdown("### Sultan-ul-Uloom (2026–27)")
-    st.write(f"PDFs loaded: **{len(uploaded_files)}**")
+    st.markdown(
+        f'<span class="su-pill">PDFs loaded: {len(uploaded_files)}</span>'
+        '<span class="su-pill">Live Agent</span>',
+        unsafe_allow_html=True,
+    )
+    with st.expander("Loaded PDFs list", expanded=False):
+        for p in pdf_paths:
+            st.caption(f"• {os.path.basename(p)}")
+    if st.button("Clear Chat", width="stretch"):
+        st.session_state.messages = []
+        st.rerun()
+    st.markdown("</div>", unsafe_allow_html=True)
 
 with col_right:
-    st.title("Admission AI Agent")
+    st.markdown(
+        """
+        <div class="su-hero">
+            <h1>Sultan-ul-Uloom Admission AI Agent</h1>
+            <p>2026–27 Admissions Desk • Fee Structure, Documents, Age Eligibility, Transport, Uniform & Campus Visits</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
+    quick_prompts = [
+        "Fee structure aur payment policy kya hai?",
+        "Admission ke liye kaunse documents chahiye?",
+        "Transport routes aur timings bataiye.",
+        "Uniform, books aur academic calendar ki details dein.",
+    ]
+    q_cols = st.columns(2)
+    selected_quick = None
+    for idx, q in enumerate(quick_prompts):
+        with q_cols[idx % 2]:
+            if st.button(q, key=f"quick_{idx}", width="stretch"):
+                selected_quick = q
 
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
 
-    prompt = st.chat_input("Fee, documents, age eligibility, ya campus visit ke baare mein poochein...")
+    typed_prompt = st.chat_input("Fee, documents, age eligibility, ya campus visit ke baare mein poochein...")
+    prompt = selected_quick or typed_prompt
+
     if prompt:
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
